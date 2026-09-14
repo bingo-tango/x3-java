@@ -38,9 +38,9 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-/// Drag-and-drop verification app for the codec. Dropping a single `.x3a` file
+/// Drag-and-drop verification app for the codec. Dropping a single `.x3a` or `.x3` file
 /// converts it to `.wav` in place, and dropping a single `.wav` file encodes it
-/// to `.x3a` in place. Dropping one or more `.SUD` files, `.x3a` files, `.wav` files,
+/// to `.x3a` in place. Dropping one or more `.SUD` files, `.x3a` files, `.x3` files, `.wav` files,
 /// or a folder, walks every dropped folder for supported files (recursively) and
 /// converts the whole batch in parallel, showing overall progress plus a per-file status list.
 /// Each output `.wav` gets an `.xml` metadata sidecar next to it when recovered metadata is available.
@@ -61,7 +61,7 @@ public final class X3VerificationApp extends Application {
     /// single-file status view and the batch progress view.
     @Override
     public void start(Stage stage) {
-        Label status = new Label("Drop a .SUD, .x3a, or .wav file, multiple files, or a folder");
+        Label status = new Label("Drop a .SUD, .x3a, .x3, or .wav file, multiple files, or a folder");
         StackPane singleView = new StackPane(status);
         singleView.setAlignment(Pos.CENTER);
 
@@ -115,6 +115,7 @@ public final class X3VerificationApp extends Application {
         if (accepted) {
             boolean singleDirect = dropped.size() == 1 && !dropped.getFirst().isDirectory()
                     && ("x3a".equals(extensionOf(dropped.getFirst().getName()))
+                    || "x3".equals(extensionOf(dropped.getFirst().getName()))
                     || "wav".equals(extensionOf(dropped.getFirst().getName())));
             root.setDisable(true);
             if (singleDirect) {
@@ -137,7 +138,7 @@ public final class X3VerificationApp extends Application {
 
     private static boolean isSupported(File file) {
         String ext = extensionOf(file.getName());
-        return "sud".equals(ext) || "x3a".equals(ext) || "wav".equals(ext);
+        return "sud".equals(ext) || "x3a".equals(ext) || "x3".equals(ext) || "wav".equals(ext);
     }
 
     private static String extensionOf(String name) {
@@ -219,7 +220,7 @@ public final class X3VerificationApp extends Application {
         }
     }
 
-    /// Recursively collects every supported file (.sud, .x3a, .wav) among the dropped files/folders
+    /// Recursively collects every supported file (.sud, .x3a, .x3, .wav) among the dropped files/folders
     /// (case-insensitive extension), ignoring any other file types mixed into the same drop.
     private static List<Path> collectSupportedFiles(List<File> dropped) {
         List<Path> result = new ArrayList<>();
@@ -257,7 +258,7 @@ public final class X3VerificationApp extends Application {
                 String ext = extensionOf(task.path.getFileName().toString());
                 if ("wav".equals(ext)) {
                     convertWav(task.path, swapExtension(task.path, "x3a"));
-                } else if ("x3a".equals(ext)) {
+                } else if ("x3a".equals(ext) || "x3".equals(ext)) {
                     convertX3a(task.path, swapExtension(task.path, "wav"));
                 } else {
                     convertSud(task.path, swapExtension(task.path, "wav"));
