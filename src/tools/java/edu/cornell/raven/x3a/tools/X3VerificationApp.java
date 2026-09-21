@@ -151,7 +151,7 @@ public final class X3VerificationApp extends Application {
             String ext = extensionOf(input.getFileName().toString());
             Path out;
             if ("wav".equals(ext)) {
-                out = swapExtension(input, "x3a");
+                out = swapExtension(input, "x3");
                 convertWav(input, out);
             } else {
                 out = swapExtension(input, "wav");
@@ -257,7 +257,7 @@ public final class X3VerificationApp extends Application {
                 Platform.runLater(fileList::refresh);
                 String ext = extensionOf(task.path.getFileName().toString());
                 if ("wav".equals(ext)) {
-                    convertWav(task.path, swapExtension(task.path, "x3a"));
+                    convertWav(task.path, swapExtension(task.path, "x3"));
                 } else if ("x3a".equals(ext) || "x3".equals(ext)) {
                     convertX3a(task.path, swapExtension(task.path, "wav"));
                 } else {
