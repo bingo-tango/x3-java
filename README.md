@@ -144,6 +144,27 @@ from "decoder bug":
 X3BulkDecoder.decode(path, DecodeOptions.defaults().withVerifyPayloadCrc(true));
 ```
 
+### Streaming encode
+
+`X3ArchiveWriter` writes an archive from PCM that arrives in chunks, so a long
+recording never has to sit in memory. Chunks can be any size; the output is
+byte-identical to `X3BulkEncoder.encodeTo` for the same PCM. `close()` writes
+the last partial frame and closes the stream. To complete the archive and keep
+the stream open, call `finish()` instead.
+
+```java
+import edu.cornell.raven.x3a.X3ArchiveWriter;
+
+try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(path));
+     X3ArchiveWriter writer = new X3ArchiveWriter(out, channels, sampleRate)) {
+    writer.write(pcm, 0, frames); // interleaved short[]; repeat per chunk
+}
+```
+
+Frames hold up to 10,000 samples per channel, fewer at higher channel counts
+(2,000 at 8 channels), so that no frame payload can reach the 32,736-byte limit
+of the reference x3 decoder.
+
 ### Converting `.wav` ↔ `.x3a`
 
 ```java
@@ -188,7 +209,7 @@ Hard performance rules for anyone touching decode/parse/math paths are in
 
 | Package | Role |
 | --- | --- |
-| `edu.cornell.raven.x3a` | Public API: `X3StreamingDecoder`, `X3Streams`, `X3ArchiveStreamingDecoder`, `X3BulkDecoder`/`Encoder`, `X3Files`, `X3FrameDecoder`/`Encoder`, `DecodeOptions`, `X3FormatException` |
+| `edu.cornell.raven.x3a` | Public API: `X3StreamingDecoder`, `X3Streams`, `X3ArchiveStreamingDecoder`, `X3BulkDecoder`/`Encoder`, `X3ArchiveWriter`, `X3Files`, `X3FrameDecoder`/`Encoder`, `DecodeOptions`, `X3FormatException` |
 | `edu.cornell.raven.x3a.sud` | `.SUD` container: `SudFileMapper`, `FileMetadata`, `TelemetryCallback`, facade `SudStreamingDecoder` |
 | `edu.cornell.raven.x3a.internal` | Not exported: `BitstreamReader`/`Writer`, `ChunkPipeline`, `ChunkIndex`, `ArchiveIndex`, framing/CRC helpers |
 
@@ -234,5 +255,5 @@ x3-rust/        reference Rust implementation, used for cross-validation only
 ## Trademark notice
 
 SoundTrap (TM) is a trademark of Ocean Instruments New Zealand. This project
-is an independent, reverse-engineered implementation and is not affiliated
-with, funded by, or associated with Ocean Instruments or Spotify AB.
+is an independent implementation and is not affiliated
+with, funded by, or associated with Ocean Instruments.

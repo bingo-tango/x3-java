@@ -68,11 +68,34 @@ public final class X3FrameHeader {
     /// Encodes into `dest[off, off + LENGTH)` — the allocation-free form, so an encoder
     /// emitting one header per frame writes straight into its output buffer.
     ///
-    /// @throws IllegalArgumentException if `dest` has no room for [#LENGTH] bytes at `off`
+    /// @throws IllegalArgumentException if `dest` has no room for [#LENGTH] bytes at `off`, or
+    ///         a field does not fit its on-disk width (see [#write])
     public void encodeInto(byte[] dest, int off) {
-        if (off < 0 || off + LENGTH > dest.length) {
+        write(dest, off, sourceId, channels, samples, payloadLen, time, payloadCrc);
+    }
+
+    /// Writes a header into `dest[off, off + LENGTH)` without building an [X3FrameHeader], so
+    /// a per-frame encode loop allocates nothing. The header CRC is computed here.
+    ///
+    /// Every field is range-checked against its on-disk width. Storing the low bits of an
+    /// oversized value would make the archive unreadable from that frame onward, without
+    /// reporting an error.
+    ///
+    /// @param sourceId   `0..255`
+    /// @param channels   `0..255`
+    /// @param samples    `0..65535`, per-channel samples in the payload
+    /// @param payloadLen `0..65535`, payload bytes following the header
+    /// @param payloadCrc masked to 16 bits, since encoders may pass a raw `Crc16` result
+    /// @throws IllegalArgumentException if `dest` has no room at `off`, or a field is out of range
+    public static void write(byte[] dest, int off, int sourceId, int channels, int samples,
+                             int payloadLen, long time, int payloadCrc) {
+        if (off < 0 || off > dest.length - LENGTH) {
             throw new IllegalArgumentException("no room for a frame header at " + off);
         }
+        requireRange("sourceId", sourceId, 0xff);
+        requireRange("channels", channels, 0xff);
+        requireRange("samples", samples, 0xffff);
+        requireRange("payloadLen", payloadLen, 0xffff);
         putBe16(dest, off + P_KEY, KEY);
         dest[off + P_SOURCE_ID] = (byte) sourceId;
         dest[off + P_CHANNELS] = (byte) channels;
@@ -81,6 +104,13 @@ public final class X3FrameHeader {
         putBe64(dest, off + P_TIME, time);
         putBe16(dest, off + P_HEADER_CRC, Crc16.crc(dest, off, P_HEADER_CRC));
         putBe16(dest, off + P_PAYLOAD_CRC, payloadCrc);
+    }
+
+    private static void requireRange(String field, int value, int max) {
+        if (value < 0 || value > max) {
+            throw new IllegalArgumentException(field + " " + value + " outside 0.." + max
+                    + " for an X3 frame header");
+        }
     }
 
     /// Decodes and validates a header at `off`, verifying [#KEY] and the header CRC so

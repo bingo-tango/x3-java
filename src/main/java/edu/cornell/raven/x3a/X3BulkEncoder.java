@@ -1,13 +1,11 @@
 package edu.cornell.raven.x3a;
 
 import edu.cornell.raven.x3a.internal.BitstreamWriter;
-import edu.cornell.raven.x3a.internal.Crc16;
 import edu.cornell.raven.x3a.internal.DecodeScheduler;
 import edu.cornell.raven.x3a.internal.X3FrameHeader;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,7 +20,9 @@ import java.util.concurrent.Semaphore;
 ///
 /// The encode-side counterpart to [X3BulkDecoder], and the layer above [X3FrameEncoder] —
 /// this class owns the container (the `X3ARCHIV` id, the XML config frame, and one data frame
-/// per `samplesPerFrame` block); the frame encoder owns the bitstream inside each payload.
+/// per [X3FrameEncoder#samplesPerFrame(int)] block); the frame encoder owns the bitstream
+/// inside each payload. For PCM that arrives in pieces, use [X3ArchiveWriter], which writes the
+/// same bytes.
 ///
 /// Frames are self-contained (each opens with its channels' raw filter state), which is what
 /// lets [edu.cornell.raven.x3a.internal.ChunkPipeline] decode them in parallel — so they are
@@ -33,8 +33,6 @@ import java.util.concurrent.Semaphore;
 /// Output layout matches the public X3 archive format (x3-rust / `x3new.m`), so archives are
 /// interchangeable with the reference tools.
 public final class X3BulkEncoder {
-
-    private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
     /// Overrides the default encode fan-out; see [#maxConcurrency()].
     private static final String PROP_CONCURRENCY = "x3a.encode.maxConcurrency";
@@ -77,17 +75,18 @@ public final class X3BulkEncoder {
     /// whole-image buffer at all.
     ///
     /// @param pcm        interleaved samples, at least `frames * channels` long
-    /// @param frames     samples per channel to encode
-    /// @param channels   channel count
-    /// @param sampleRate sample rate in Hz, recorded as the config frame's `<FS>`
+    /// @param frames     samples per channel to encode; must be > 0
+    /// @param channels   channel count, `1..8`
+    /// @param sampleRate sample rate in Hz, recorded as the config frame's `<FS>`; must be > 0
     /// @param encoder    frame codec supplying the coding parameters
+    /// @throws IllegalArgumentException if an argument is null or out of range
     public static byte[] encode(short[] pcm, int frames, int channels, int sampleRate,
                                 X3FrameEncoder encoder) {
-        validate(pcm, frames, channels);
+        validate(pcm, frames, channels, sampleRate, encoder);
         // Sized for a ~2:1 archive, the usual X3 ratio; the sink doubles if a noisier
         // recording overruns it.
-        int frameCount = frameCount(frames, encoder);
-        long estimate = 1024L + (long) frameCount * X3FrameHeader.LENGTH + (long) frames * channels;
+        long frameCount = frameCount(frames, channels, encoder);
+        long estimate = 1024L + frameCount * X3FrameHeader.LENGTH + (long) frames * channels;
         ArraySink sink = new ArraySink((int) Math.min(estimate, Integer.MAX_VALUE - 8));
         try {
             encodeFrames(sink, pcm, frames, channels, sampleRate, encoder);
@@ -109,30 +108,37 @@ public final class X3BulkEncoder {
     ///
     /// Otherwise identical to [#encode(short[],int,int,int,X3FrameEncoder)] — same bytes, same
     /// order. `out` is neither buffered nor closed here; wrap it if it needs buffering.
+    ///
+    /// @throws IllegalArgumentException if an argument is null or out of range
     public static void encodeTo(OutputStream out, short[] pcm, int frames, int channels, int sampleRate,
                                 X3FrameEncoder encoder) throws IOException {
         if (out == null) {
             throw new IllegalArgumentException("out must not be null");
         }
-        validate(pcm, frames, channels);
+        validate(pcm, frames, channels, sampleRate, encoder);
         encodeFrames(new StreamSink(out), pcm, frames, channels, sampleRate, encoder);
     }
 
-    private static void validate(short[] pcm, int frames, int channels) {
+    private static void validate(short[] pcm, int frames, int channels, int sampleRate,
+                                 X3FrameEncoder encoder) {
+        if (pcm == null) {
+            throw new IllegalArgumentException("pcm must not be null");
+        }
+        if (encoder == null) {
+            throw new IllegalArgumentException("encoder must not be null");
+        }
         if (frames <= 0) {
             throw new IllegalArgumentException("frames must be > 0");
         }
-        if (channels <= 0) {
-            throw new IllegalArgumentException("channels must be > 0");
-        }
+        X3Container.validateFormat(channels, sampleRate);
         if (pcm.length < (long) frames * channels) {
             throw new IllegalArgumentException("pcm too short");
         }
     }
 
-    private static int frameCount(int frames, X3FrameEncoder encoder) {
-        int spf = encoder.samplesPerFrame();
-        return (frames + spf - 1) / spf;
+    private static long frameCount(int frames, int channels, X3FrameEncoder encoder) {
+        int spf = encoder.samplesPerFrame(channels);
+        return ((long) frames + spf - 1) / spf;
     }
 
     /// Writes the container prefix, then every data frame, through `sink`.
@@ -140,7 +146,8 @@ public final class X3BulkEncoder {
                                      int sampleRate, X3FrameEncoder encoder) throws IOException {
         writePrefix(sink, sampleRate, encoder);
 
-        int frameCount = frameCount(frames, encoder);
+        // frames is an int, so the frame count is too.
+        int frameCount = (int) frameCount(frames, channels, encoder);
         int concurrency = maxConcurrency();
         if (frameCount < PARALLEL_FRAME_FLOOR || concurrency <= 1) {
             encodeSequential(sink, pcm, frames, channels, sampleRate, encoder);
@@ -152,32 +159,25 @@ public final class X3BulkEncoder {
     /// Archive id + the XML config frame describing the coding parameters.
     private static void writePrefix(FrameSink sink, int sampleRate, X3FrameEncoder encoder)
             throws IOException {
-        byte[] xmlBytes = buildXml(sampleRate, encoder).getBytes(StandardCharsets.US_ASCII);
-        // Even length payload (word align): trim one pad space if odd.
-        int xmlLen = xmlBytes.length & ~1;
-        int total = X3FrameHeader.ARCHIVE_ID.length + X3FrameHeader.LENGTH + xmlLen;
-
-        int off = sink.claim(total);
-        byte[] dest = sink.buffer();
-        System.arraycopy(X3FrameHeader.ARCHIVE_ID, 0, dest, off, X3FrameHeader.ARCHIVE_ID.length);
-        int headerOff = off + X3FrameHeader.ARCHIVE_ID.length;
-        // Archive header frame: source 0, channels 0, samples 0 (metadata).
-        new X3FrameHeader(0, 0, 0, xmlLen, 0L, Crc16.crc(xmlBytes, 0, xmlLen))
-                .encodeInto(dest, headerOff);
-        System.arraycopy(xmlBytes, 0, dest, headerOff + X3FrameHeader.LENGTH, xmlLen);
-        sink.commit(total);
+        byte[] prefix = X3Container.prefix(sampleRate, encoder);
+        int off = sink.claim(prefix.length);
+        System.arraycopy(prefix, 0, sink.buffer(), off, prefix.length);
+        sink.commit(prefix.length);
     }
 
     private static void encodeSequential(FrameSink sink, short[] pcm, int frames, int channels,
                                          int sampleRate, X3FrameEncoder encoder) throws IOException {
-        int spf = encoder.samplesPerFrame();
+        int spf = encoder.samplesPerFrame(channels);
         BitstreamWriter bp = new BitstreamWriter(encoder.maxPayloadBytes(spf, channels));
+        // Own copy: X3FrameEncoder keeps residual scratch on the instance, and the caller's
+        // encoder may be in use on another thread.
+        X3FrameEncoder frameEncoder = encoder.newInstance();
         int offFrames = 0;
         while (offFrames < frames) {
             int n = Math.min(spf, frames - offFrames);
             bp.reset();
-            encoder.encodeFrame(pcm, offFrames * channels, n, channels, bp);
-            emitFrame(sink, bp, channels, n, timeNanos(offFrames, sampleRate));
+            frameEncoder.encodeFrame(pcm, offFrames * channels, n, channels, bp);
+            emitFrame(sink, bp, channels, n, X3Container.timeNanos(offFrames, sampleRate));
             offFrames += n;
         }
     }
@@ -188,7 +188,7 @@ public final class X3BulkEncoder {
     private static void encodeParallel(FrameSink sink, short[] pcm, int frames, int channels,
                                        int sampleRate, X3FrameEncoder encoder,
                                        int frameCount, int concurrency) throws IOException {
-        int spf = encoder.samplesPerFrame();
+        int spf = encoder.samplesPerFrame(channels);
         int slots = Math.min(frameCount, Math.max(PARALLEL_FRAME_FLOOR, concurrency * SLOTS_PER_WORKER));
         int slotCapacity = encoder.maxPayloadBytes(spf, channels);
 
@@ -227,7 +227,7 @@ public final class X3BulkEncoder {
                 for (int s = 0; s < batch; s++) {
                     int offFrames = (frameIndex + s) * spf;
                     int n = Math.min(spf, frames - offFrames);
-                    emitFrame(sink, writers[s], channels, n, timeNanos(offFrames, sampleRate));
+                    emitFrame(sink, writers[s], channels, n, X3Container.timeNanos(offFrames, sampleRate));
                 }
                 frameIndex += batch;
             }
@@ -257,17 +257,10 @@ public final class X3BulkEncoder {
     /// payload is copied straight from the writer into its final position.
     private static void emitFrame(FrameSink sink, BitstreamWriter bp, int channels, int samples,
                                  long timeNanos) throws IOException {
-        int payloadLen = bp.byteLength();
-        int total = X3FrameHeader.LENGTH + payloadLen;
+        int total = X3FrameHeader.LENGTH + X3Container.requirePayloadFits(bp);
         int off = sink.claim(total);
-        byte[] dest = sink.buffer();
-        new X3FrameHeader(1, channels, samples, payloadLen, timeNanos, bp.crc()).encodeInto(dest, off);
-        bp.copyTo(dest, off + X3FrameHeader.LENGTH);
+        X3Container.writeDataFrame(sink.buffer(), off, bp, channels, samples, timeNanos);
         sink.commit(total);
-    }
-
-    private static long timeNanos(int offFrames, int sampleRate) {
-        return offFrames * NANOS_PER_SECOND / sampleRate;
     }
 
     /// Claim/commit destination for encoded bytes.
@@ -359,27 +352,5 @@ public final class X3BulkEncoder {
         public void commit(int used) throws IOException {
             out.write(scratch, 0, used);
         }
-    }
-
-    /// The archive's XML config frame, describing the coding parameters `encoder` will use so a
-    /// decoder can reconstruct them.
-    static String buildXml(int sampleRate, X3FrameEncoder enc) {
-        int[] c = enc.riceOrders();
-        int[] t = enc.thresholds();
-        // Trailing space keeps common layouts even-length after concat.
-        return "<X3ARCH PROG=\"x3-java\" VERSION=\"2.0\" />"
-                + "<CFG ID=\"0\" FTYPE=\"XML\" />"
-                + "<CFG ID=\"1\" FTYPE=\"WAV\">"
-                + "<FS UNIT=\"Hz\">" + sampleRate + "</FS>"
-                + "<SUFFIX>wav</SUFFIX>"
-                + "<CODEC TYPE=\"X3\" VERS=\"2\">"
-                + "<BLKLEN>" + enc.blockLen() + "</BLKLEN>"
-                + "<CODES N=\"4\">RICE" + c[0] + ",RICE" + c[1] + ",RICE" + c[2] + ",BFP</CODES>"
-                + "<FILTER>DIFF</FILTER>"
-                + "<NBITS>16</NBITS>"
-                + "<T N=\"3\">" + t[0] + "," + t[1] + "," + t[2] + "</T>"
-                + "</CODEC>"
-                + "</CFG>"
-                + " ";
     }
 }

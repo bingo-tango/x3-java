@@ -198,4 +198,43 @@ class X3BulkCodecTest {
         byte[] junk = "this is not an X3 archive, not even close".getBytes();
         assertThrows(X3FormatException.class, () -> X3BulkDecoder.decode(junk));
     }
+
+    @Test
+    void encodeRejectsInvalidArguments() {
+        short[] pcm = new short[100];
+        X3FrameEncoder enc = new X3FrameEncoder();
+        var out = new java.io.ByteArrayOutputStream();
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 10, 1, 0, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 10, 0, 48000, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 10, 9, 48000, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 0, 1, 48000, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 101, 1, 48000, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(null, 10, 1, 48000, enc));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encode(pcm, 10, 1, 48000, null));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encodeTo(null, pcm, 10, 1, 48000));
+        assertThrows(IllegalArgumentException.class, () -> X3BulkEncoder.encodeTo(out, pcm, 10, 1, 0));
+        assertEquals(0, out.size());
+    }
+
+    /// The parallel and sequential paths both cap frame length by channel count, so 8-channel
+    /// full-scale noise stays decodable whichever path runs.
+    @Test
+    void eightChannelWhiteNoiseRoundTripsOnBothPaths() throws Exception {
+        int channels = 8;
+        int frames = new X3FrameEncoder().samplesPerFrame(channels) * 5 + 3;
+        java.util.SplittableRandom random = new java.util.SplittableRandom(7);
+        short[] pcm = new short[frames * channels];
+        for (int i = 0; i < pcm.length; i++) {
+            pcm[i] = (short) random.nextInt(Short.MIN_VALUE, Short.MAX_VALUE + 1);
+        }
+
+        byte[] sequential = encodeWithConcurrency(pcm, frames, channels, "1");
+        byte[] parallel = encodeWithConcurrency(pcm, frames, channels, "4");
+        assertArrayEquals(sequential, parallel);
+
+        X3BulkDecoder.DecodedArchive decoded = X3BulkDecoder.decode(parallel,
+                DecodeOptions.defaults().withVerifyPayloadCrc(true));
+        assertEquals(frames, decoded.frames());
+        assertArrayEquals(pcm, decoded.pcm());
+    }
 }

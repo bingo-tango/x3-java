@@ -9,6 +9,8 @@ import java.lang.foreign.ValueLayout;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class X3FrameEncoderTest {
 
@@ -79,5 +81,39 @@ class X3FrameEncoderTest {
             assertEquals(frames, n);
             assertArrayEquals(pcm, out);
         }
+    }
+
+    @Test
+    void samplesPerFrame_capsWorstCasePayloadForEveryChannelCount() {
+        X3FrameEncoder enc = new X3FrameEncoder();
+        assertEquals(10_000, enc.samplesPerFrame(1));
+        assertEquals(2_000, enc.samplesPerFrame(8));
+        int previous = Integer.MAX_VALUE;
+        for (int ch = 1; ch <= 8; ch++) {
+            int spf = enc.samplesPerFrame(ch);
+            assertEquals(0, spf % enc.blockLen(), ch + " ch: whole blocks");
+            assertTrue(spf <= previous, ch + " ch: never grows with channel count");
+            assertTrue(enc.maxPayloadBytes(spf, ch) <= X3FrameEncoder.MAX_PAYLOAD_BYTES, ch + " ch fits");
+            // One more block would not fit, unless the configured frame length is the limit.
+            if (spf < enc.samplesPerFrame()) {
+                assertTrue(enc.maxPayloadBytes(spf + enc.blockLen(), ch) > X3FrameEncoder.MAX_PAYLOAD_BYTES,
+                        ch + " ch is the largest fitting frame");
+            }
+            previous = spf;
+        }
+    }
+
+    @Test
+    void samplesPerFrame_fitsTheSixteenBitSampleField() {
+        X3FrameEncoder enc = new X3FrameEncoder(64, 5_000, new int[] {0, 1, 3}, new int[] {3, 8, 20});
+        assertTrue(enc.samplesPerFrame() > 0xffff);
+        assertTrue(enc.samplesPerFrame(1) <= 0xffff);
+    }
+
+    @Test
+    void samplesPerFrame_rejectsUnsupportedChannelCounts() {
+        X3FrameEncoder enc = new X3FrameEncoder();
+        assertThrows(IllegalArgumentException.class, () -> enc.samplesPerFrame(0));
+        assertThrows(IllegalArgumentException.class, () -> enc.samplesPerFrame(9));
     }
 }

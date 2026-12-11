@@ -19,7 +19,15 @@ public final class X3FrameEncoder {
     /// Default per-order residual magnitude thresholds selecting which rice order to use.
     public static final int[] DEFAULT_THRESHOLDS = {3, 8, 20};
 
-    private static final int MAX_CHANNELS = 8;
+    /// Largest frame payload, in bytes, this library writes.
+    ///
+    /// The header's length field is 16 bits wide, but the reference decoder (x3-rust,
+    /// `Frame::MAX_LENGTH = 0x7fe0`) rejects any payload of `0x7fe0` bytes or more. Staying
+    /// below that keeps archives readable by the reference tools.
+    public static final int MAX_PAYLOAD_BYTES = 0x7fe0 - 1;
+
+    /// Most channels one frame can carry.
+    static final int MAX_CHANNELS = 8;
     private static final int MAX_BLOCK_LEN = 64;
 
     private final int blockLen;
@@ -67,9 +75,29 @@ public final class X3FrameEncoder {
         return blocksPerFrame;
     }
 
-    /// `blockLen * blocksPerFrame` — samples per channel in one frame.
+    /// `blockLen * blocksPerFrame` — the configured samples per channel in one frame, before
+    /// the per-channel-count cap applied by [#samplesPerFrame(int)].
     public int samplesPerFrame() {
         return blockLen * blocksPerFrame;
+    }
+
+    /// Samples per channel the archive encoders put in one frame of `channels` channels.
+    ///
+    /// This is [#samplesPerFrame()], reduced by whole blocks until the worst-case payload
+    /// ([#maxPayloadBytes]) fits [#MAX_PAYLOAD_BYTES] and the count fits the header's 16-bit
+    /// sample field. With the defaults that is 10,000 samples for one channel and 2,000 for
+    /// eight.
+    ///
+    /// @throws IllegalArgumentException if `channels` is outside `1..8`
+    public int samplesPerFrame(int channels) {
+        if (channels <= 0 || channels > MAX_CHANNELS) {
+            throw new IllegalArgumentException("channels must be in 1.." + MAX_CHANNELS);
+        }
+        int blocks = Math.min(blocksPerFrame, 0xffff / blockLen);
+        while (blocks > 1 && maxPayloadBytes(blocks * blockLen, channels) > MAX_PAYLOAD_BYTES) {
+            blocks--;
+        }
+        return blocks * blockLen;
     }
 
     /// Configured rice orders, written into the archive's `<CODES>` config so a decoder
