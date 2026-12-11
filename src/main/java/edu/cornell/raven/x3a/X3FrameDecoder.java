@@ -15,7 +15,7 @@ import java.lang.foreign.MemorySegment;
 ///
 /// Output is a single interleaved `short[]` (no `short[][]`) so multi-channel decode
 /// stays allocation-free. SoundTrap `.SUD` payloads need the pair-wise endian swap
-/// (`sudPayload=true`); bare `.x3a` frame bodies don't (`sudPayload=false`).
+/// (`sudPayload=true`); bare `.x3` frame bodies don't (`sudPayload=false`).
 ///
 /// Rice and BFP paths fuse residual unpack with diff-integrate in one pass, with
 /// specialized loops for orders 0/1/3 (the common case) mirroring x3-rust.
@@ -40,7 +40,7 @@ public final class X3FrameDecoder {
     private final short[] blockScratch = new short[MAX_BLOCK_LEN];
 
     /// SoundTrap/SUD defaults (16-sample blocks, rice orders `{0, 1, 3}`) — the fallback
-    /// [ChunkPipeline] constructs when no decoder is supplied. Plain `.x3a` archives use
+    /// [ChunkPipeline] constructs when no decoder is supplied. Plain `.x3` archives use
     /// [X3FrameEncoder#DEFAULT_BLOCK_LEN] (20) instead; both [X3BulkDecoder] and
     /// [X3ArchiveStreamingDecoder] parse the archive's own `<BLKLEN>` and construct a decoder
     /// with the matching value, so this default is never used for archive decode.

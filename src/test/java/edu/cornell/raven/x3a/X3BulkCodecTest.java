@@ -30,7 +30,7 @@ class X3BulkCodecTest {
             pcm[i] = (short) (Math.sin(i * 0.01) * 12000);
         }
         Path wav = tmp.resolve("in.wav");
-        Path x3a = tmp.resolve("in.x3a");
+        Path x3a = tmp.resolve("in.x3");
         WavPcm.write(wav, sampleRate, channels, pcm);
         X3Files.wavToX3a(wav, x3a);
         return x3a;

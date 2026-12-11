@@ -6,7 +6,7 @@ import edu.cornell.raven.x3a.internal.X3FrameHeader;
 
 import java.nio.charset.StandardCharsets;
 
-/// The `.x3a` container layout: the `X3ARCHIV` id, the XML config frame, and the data-frame
+/// The `.x3` container layout: the `X3ARCHIV` id, the XML config frame, and the data-frame
 /// headers. [X3BulkEncoder] and [X3ArchiveWriter] both build archives from these methods, so
 /// the two produce identical bytes for the same input.
 ///

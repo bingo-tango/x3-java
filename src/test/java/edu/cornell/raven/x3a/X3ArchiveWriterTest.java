@@ -95,7 +95,7 @@ class X3ArchiveWriterTest {
         int spf = DEFAULTS.samplesPerFrame(channels);
         int frames = spf * 4 + 77;
         short[] pcm = mixedSignal(frames, channels, 3);
-        Path file = tmp.resolve("rt" + channels + ".x3a");
+        Path file = tmp.resolve("rt" + channels + ".x3");
         SplittableRandom random = new SplittableRandom(channels);
         Files.write(file, writeInChunks(pcm, frames, channels, () -> random.nextInt(0, 3 * spf)));
 
@@ -195,7 +195,7 @@ class X3ArchiveWriterTest {
         assertEquals(0, decoded.frames());
         assertEquals(RATE, decoded.sampleRate());
 
-        Path file = tmp.resolve("empty.x3a");
+        Path file = tmp.resolve("empty.x3");
         Files.write(file, archive);
         try (X3StreamingDecoder decoder = X3Streams.open(file)) {
             assertEquals(0, decoder.totalSamples());

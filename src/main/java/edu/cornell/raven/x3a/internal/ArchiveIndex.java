@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/// One-pass frame index over a bare `.x3a` archive, the archive-side counterpart to
+/// One-pass frame index over a bare `.x3` archive, the archive-side counterpart to
 /// [ChunkIndex] for `.SUD` containers.
 ///
 /// Walks the archive's frame headers once and records, per data frame, the flat

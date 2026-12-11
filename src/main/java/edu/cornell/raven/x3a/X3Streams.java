@@ -13,7 +13,7 @@ import java.nio.ByteBuffer;
 /// [X3StreamingDecoder] for what the file actually is.
 ///
 /// SoundTrap tooling is inconsistent about naming — bare X3 archives and `.SUD` containers
-/// both turn up under `.x3a`, `.sud`, and other suffixes — so hosts should sniff instead of
+/// both turn up under `.x3`, `.x3a`, `.sud`, and other suffixes — so hosts should sniff instead of
 /// trusting the name. This is the entry point most consumers want; construct
 /// [X3ArchiveStreamingDecoder] or [edu.cornell.raven.x3a.sud.SudStreamingDecoder] directly
 /// only when the container is already known.

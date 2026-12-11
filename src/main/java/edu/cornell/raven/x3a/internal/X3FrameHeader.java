@@ -3,7 +3,7 @@ package edu.cornell.raven.x3a.internal;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 
-/// 20-byte big-endian frame header prefixing every frame in an X3 archive (`.x3a`) —
+/// 20-byte big-endian frame header prefixing every frame in an X3 archive (`.x3`) —
 /// the "x3" key plus header/payload CRCs let [ArchiveIndex] detect a truncated or corrupted
 /// archive before touching frame payload bytes.
 public final class X3FrameHeader {
@@ -12,7 +12,7 @@ public final class X3FrameHeader {
     public static final int LENGTH = 20;
     /// Big-endian "x3" magic identifying a valid frame header.
     public static final int KEY = 0x7833;
-    /// Magic bytes opening every `.x3a` archive, before the first frame header.
+    /// Magic bytes opening every `.x3` archive, before the first frame header.
     public static final byte[] ARCHIVE_ID = {
             'X', '3', 'A', 'R', 'C', 'H', 'I', 'V'
     };

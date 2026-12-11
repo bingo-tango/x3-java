@@ -6,7 +6,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/// Whole-file `.wav` ↔ `.x3a` conversion, for tests and upstream tooling.
+/// Whole-file `.wav` ↔ `.x3` conversion, for tests and upstream tooling.
 ///
 /// Pure Java, no libsndfile. A thin shell over the bulk codec — [X3BulkEncoder] and
 /// [X3BulkDecoder] do the work, and this class only adds WAV I/O — so use those directly when
@@ -20,7 +20,9 @@ public final class X3Files {
     private X3Files() {
     }
 
-    /// Converts a 16-bit PCM WAV file to an X3 archive (`.x3a`). Overwrites `x3aPath` if it exists.
+    /// Converts a 16-bit PCM WAV file to an X3 archive. Overwrites `x3aPath` if it exists.
+    ///
+    /// The output is written to `x3aPath` whatever its extension; `.x3` is the conventional one.
     ///
     /// Frames stream out as they are packed ([X3BulkEncoder#encodeTo]), so peak heap is the
     /// input PCM plus a few frame slots rather than a second full-size archive image.
@@ -31,7 +33,9 @@ public final class X3Files {
         }
     }
 
-    /// Converts an X3 archive (`.x3a`) to a 16-bit PCM WAV file. Overwrites `wavPath` if it exists.
+    /// Converts an X3 archive to a 16-bit PCM WAV file. Overwrites `wavPath` if it exists.
+    ///
+    /// The input is recognized by its `X3ARCHIV` id, so any extension (`.x3`, `.x3a`) works.
     public static void x3aToWav(Path x3aPath, Path wavPath) throws IOException {
         X3BulkDecoder.DecodedArchive dec = X3BulkDecoder.decode(x3aPath);
         WavPcm.write(wavPath, dec.sampleRate(), dec.channels(), dec.pcm());

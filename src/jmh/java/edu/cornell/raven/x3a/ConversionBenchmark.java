@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-/// Paper-suite file conversion benchmark (`./test/*.wav` ↔ `.x3a`).
+/// Paper-suite file conversion benchmark (`./test/*.wav` ↔ `.x3`).
 ///
 /// Uses [Mode#SingleShotTime] because each op is a full file conversion (I/O + codec),
 /// not a micro-throughput loop. Warmup/measurement are kept minimal so the suite
@@ -56,7 +56,7 @@ public class ConversionBenchmark {
 
     /// Input WAV size (bytes) by base name, filled during encode trials.
     static final ConcurrentHashMap<String, Long> WAV_BYTES = new ConcurrentHashMap<>();
-    /// Compressed .x3a size (bytes) by base name.
+    /// Compressed .x3 size (bytes) by base name.
     static final ConcurrentHashMap<String, Long> X3A_BYTES = new ConcurrentHashMap<>();
 
     @State(Scope.Thread)
@@ -77,7 +77,7 @@ public class ConversionBenchmark {
                         "Missing benchmark WAV: " + wav.toAbsolutePath()
                                 + " — place the paper suite under ./test");
             }
-            x3a = TEST_DIR.resolve(file + ".jmh.x3a");
+            x3a = TEST_DIR.resolve(file + ".jmh.x3");
             flacOut = TEST_DIR.resolve(file + ".jmh.flac");
             wavBytes = Files.size(wav);
             WAV_BYTES.put(file, wavBytes);
@@ -111,7 +111,7 @@ public class ConversionBenchmark {
                                 + " — place the paper suite under ./test");
             }
             WAV_BYTES.putIfAbsent(file, Files.size(wav));
-            x3a = TEST_DIR.resolve(file + ".jmh_pre.x3a");
+            x3a = TEST_DIR.resolve(file + ".jmh_pre.x3");
             wavOut = TEST_DIR.resolve(file + ".jmh_from_x3a.wav");
             // Untimed prepare so the benchmark measures x3a_to_wav only.
             X3Files.wavToX3a(wav, x3a);

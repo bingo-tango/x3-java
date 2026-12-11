@@ -16,7 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 
-/// Whole-archive encode: interleaved PCM in, a complete `.x3a` byte image out.
+/// Whole-archive encode: interleaved PCM in, a complete `.x3` byte image out.
 ///
 /// The encode-side counterpart to [X3BulkDecoder], and the layer above [X3FrameEncoder] —
 /// this class owns the container (the `X3ARCHIV` id, the XML config frame, and one data frame
@@ -60,13 +60,13 @@ public final class X3BulkEncoder {
         return Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, 4);
     }
 
-    /// Builds a complete `.x3a` byte image from interleaved PCM, using [X3FrameEncoder]'s
+    /// Builds a complete `.x3` byte image from interleaved PCM, using [X3FrameEncoder]'s
     /// defaults.
     public static byte[] encode(short[] pcm, int frames, int channels, int sampleRate) {
         return encode(pcm, frames, channels, sampleRate, new X3FrameEncoder());
     }
 
-    /// Builds a complete `.x3a` byte image from interleaved PCM.
+    /// Builds a complete `.x3` byte image from interleaved PCM.
     ///
     /// The encoder's block length, rice orders, and thresholds are written into the archive's
     /// XML config frame, so [X3BulkDecoder] recovers them without out-of-band agreement.
@@ -97,13 +97,13 @@ public final class X3BulkEncoder {
         return sink.toArray();
     }
 
-    /// Streams a complete `.x3a` image to `out`, using [X3FrameEncoder]'s defaults.
+    /// Streams a complete `.x3` image to `out`, using [X3FrameEncoder]'s defaults.
     public static void encodeTo(OutputStream out, short[] pcm, int frames, int channels, int sampleRate)
             throws IOException {
         encodeTo(out, pcm, frames, channels, sampleRate, new X3FrameEncoder());
     }
 
-    /// Streams a complete `.x3a` image to `out` as each frame is packed, so peak heap is the
+    /// Streams a complete `.x3` image to `out` as each frame is packed, so peak heap is the
     /// in-flight frame slots rather than the whole archive.
     ///
     /// Otherwise identical to [#encode(short[],int,int,int,X3FrameEncoder)] — same bytes, same

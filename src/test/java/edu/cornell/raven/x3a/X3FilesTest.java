@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/// Covers the `.wav` ↔ `.x3a` file conversions; the bulk codec underneath them has its own
+/// Covers the `.wav` ↔ `.x3` file conversions; the bulk codec underneath them has its own
 /// tests in [X3BulkCodecTest].
 class X3FilesTest {
 
@@ -24,7 +24,7 @@ class X3FilesTest {
             pcm[i] = (short) (Math.sin(i * 0.01) * 12000);
         }
         Path wavIn = tmp.resolve("in.wav");
-        Path x3a = tmp.resolve("out.x3a");
+        Path x3a = tmp.resolve("out.x3");
         Path wavOut = tmp.resolve("out.wav");
         WavPcm.write(wavIn, 48000, 1, pcm);
 
@@ -45,7 +45,7 @@ class X3FilesTest {
         if (!Files.exists(fixture)) {
             return;
         }
-        Path x3a = tmp.resolve("LI192_15s.x3a");
+        Path x3a = tmp.resolve("LI192_15s.x3");
         Path wavOut = tmp.resolve("LI192_15s_rt.wav");
 
         X3Files.wavToX3a(fixture, x3a);

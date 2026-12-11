@@ -10,7 +10,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-/// Whole-archive decode: one `.x3a` image in, one interleaved PCM buffer out.
+/// Whole-archive decode: one `.x3` image in, one interleaved PCM buffer out.
 ///
 /// The bulk counterpart to [X3StreamingDecoder]. Use this when you want the entire file's
 /// samples at once and it comfortably fits in memory; use [X3Streams#open] instead for large

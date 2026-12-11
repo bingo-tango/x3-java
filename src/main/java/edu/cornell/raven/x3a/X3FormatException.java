@@ -2,7 +2,7 @@ package edu.cornell.raven.x3a;
 
 import java.io.IOException;
 
-/// Signals that a `.x3a` archive or `.SUD` container is malformed — bad magic, a failed
+/// Signals that a `.x3` archive or `.SUD` container is malformed — bad magic, a failed
 /// header/payload CRC, or a truncated frame.
 ///
 /// Distinct from [IllegalArgumentException] on purpose: bad *file* content is an expected

@@ -5,7 +5,7 @@ import java.io.IOException;
 /// Random-access read handle over one X3-coded audio file, independent of the container
 /// it arrived in.
 ///
-/// Implemented by [X3ArchiveStreamingDecoder] (bare `.x3a` archives) and
+/// Implemented by [X3ArchiveStreamingDecoder] (bare `.x3` archives) and
 /// [edu.cornell.raven.x3a.sud.SudStreamingDecoder] (SoundTrap `.SUD` containers), so hosts
 /// that only need PCM can treat both identically — see [X3Streams#open].
 ///
@@ -33,7 +33,7 @@ public interface X3StreamingDecoder extends AutoCloseable {
     long totalSamples();
 
     /// Recording device identifier, or [#UNKNOWN_DEVICE_ID] when the container carries no
-    /// device tag — bare `.x3a` archives don't, `.SUD` metadata records do.
+    /// device tag — bare `.x3` archives don't, `.SUD` metadata records do.
     default String deviceId() {
         return UNKNOWN_DEVICE_ID;
     }

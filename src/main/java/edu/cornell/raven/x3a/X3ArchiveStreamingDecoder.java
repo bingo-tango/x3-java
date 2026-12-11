@@ -10,7 +10,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
-/// Random-access streaming decoder for a bare `.x3a` archive — the archive counterpart to
+/// Random-access streaming decoder for a bare `.x3` archive — the archive counterpart to
 /// [edu.cornell.raven.x3a.sud.SudStreamingDecoder], and the streaming alternative to
 /// [X3BulkDecoder].
 ///

@@ -32,7 +32,7 @@ virtual threads, and allocation-free hot paths — no JNI, no native libraries.
 ```
 
 `./gradlew test` exercises the codec against real fixtures: a full 83 MB
-SoundTrap `.SUD` capture, round-trip `.wav` ↔ `.x3a` conversion (lossless
+SoundTrap `.SUD` capture, round-trip `.wav` ↔ `.x3` conversion (lossless
 bit-for-bit), and parallel-vs-sequential decode equivalence.
 
 ## Running
@@ -46,7 +46,7 @@ Two runnable entry points exist for manual testing and performance work:
 ./gradlew runTestApp
 ```
 
-Opens a small JavaFX window with a single drop zone. Drag in one `.x3a` file
+Opens a small JavaFX window with a single drop zone. Drag in one `.x3` (or `.x3a`) file
 and it converts on a background thread, same as before. Drag in one or more
 `.SUD` files, or a folder (scanned recursively for `.SUD` files), and they
 decode in parallel across virtual threads, with an overall progress bar and a
@@ -60,7 +60,7 @@ not part of the library API and isn't exported from the Java module.
 ```bash
 ./gradlew jmh                                        # all JMH microbenchmarks
 ./gradlew jmh -Pjmh.includes=.*BitstreamReader.*      # filter to one benchmark
-./gradlew conversionBenchmark                         # wav<->x3a throughput, CSV output similar to x3-rust benchmark
+./gradlew conversionBenchmark                         # wav<->x3 throughput, CSV output similar to x3-rust benchmark
 ```
 
 `conversionBenchmark` runs the same six-file suite (`GI16`, `GI60`,
@@ -79,7 +79,7 @@ other modules.
 ### Decoding, container-agnostic
 
 `X3Streams.open` sniffs the file's magic bytes and returns an `X3StreamingDecoder`
-— `X3ArchiveStreamingDecoder` for a bare `.x3a` archive, `sud.SudStreamingDecoder` for a `.SUD`
+— `X3ArchiveStreamingDecoder` for a bare `.x3` archive, `sud.SudStreamingDecoder` for a `.SUD`
 container. Prefer this over naming a concrete decoder: SoundTrap file naming is
 inconsistent, so the extension is not a reliable signal.
 
@@ -125,7 +125,7 @@ too large to hold decoded, use `X3Streams.open` and read bounded windows instead
 import edu.cornell.raven.x3a.X3BulkDecoder;
 import edu.cornell.raven.x3a.X3BulkEncoder;
 
-X3BulkDecoder.DecodedArchive dec = X3BulkDecoder.decode(Path.of("out.x3a"));
+X3BulkDecoder.DecodedArchive dec = X3BulkDecoder.decode(Path.of("out.x3"));
 // dec.sampleRate(), dec.channels(), dec.pcm() (interleaved short[]), dec.xml() (embedded config)
 
 // An archive already in memory is wrapped, not copied:
@@ -165,18 +165,22 @@ Frames hold up to 10,000 samples per channel, fewer at higher channel counts
 (2,000 at 8 channels), so that no frame payload can reach the 32,736-byte limit
 of the reference x3 decoder.
 
-### Converting `.wav` ↔ `.x3a`
+### Converting `.wav` ↔ `.x3`
 
 ```java
 import edu.cornell.raven.x3a.X3Files;
 
-X3Files.wavToX3a(Path.of("in.wav"), Path.of("out.x3a"));
-X3Files.x3aToWav(Path.of("out.x3a"), Path.of("roundtrip.wav"));
+X3Files.wavToX3a(Path.of("in.wav"), Path.of("out.x3"));
+X3Files.x3aToWav(Path.of("out.x3"), Path.of("roundtrip.wav"));
 ```
+
+`.x3` is the conventional extension, but the library never checks it. Encoders
+write to whatever path or stream you give them, and decoders recognize an
+archive by its `X3ARCHIV` id, so older `.x3a` files open the same way.
 
 ### Reading metadata only
 
-No PCM decode; works on both `.x3a` and `.SUD`:
+No PCM decode; works on both `.x3` and `.SUD`:
 
 ```java
 X3Streams.X3Header header = X3Streams.readHeader(Path.of("recording.sud"));
@@ -214,17 +218,17 @@ Hard performance rules for anyone touching decode/parse/math paths are in
 | `edu.cornell.raven.x3a.internal` | Not exported: `BitstreamReader`/`Writer`, `ChunkPipeline`, `ChunkIndex`, `ArchiveIndex`, framing/CRC helpers |
 
 Dependency direction is one-way (`.sud` → core `x3a`), so the codec can be
-used standalone on bare `.x3a` archives without any SUD-container concept.
+used standalone on bare `.x3` archives without any SUD-container concept.
 
 **Key techniques:**
 
-- **Zero-copy file access** — `.SUD` and `.x3a` files are mapped off-heap via
+- **Zero-copy file access** — `.SUD` and `.x3` files are mapped off-heap via
   `FileChannel` + `Arena`/`MemorySegment` (FFM API); metadata and chunk
   indexing walk the mapped memory directly rather than copying into `byte[]`.
 - **In-memory chunk index** — a single pass builds a flat `long[]` index
   (`Sample_Offset`, `File_Byte_Offset`, `Chunk_Length`, `Frame_Timestamp` per
   chunk) enabling binary-search random seeking without on-disk sidecar files.
-  `ChunkIndex` does this for `.SUD` records and `ArchiveIndex` for `.x3a`
+  `ChunkIndex` does this for `.SUD` records and `ArchiveIndex` for `.x3`
   frames, sharing one layout so both feed the same `ChunkPipeline`.
 - **Allocation-free decode loops** — no heap allocation, boxing, or
   multi-dimensional arrays inside decode/math loops (flat interleaved

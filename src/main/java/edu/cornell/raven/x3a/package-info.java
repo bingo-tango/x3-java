@@ -1,4 +1,4 @@
-/// Pure-Java X3 audio codec: encoder, decoder, and `.wav`/`.x3a` conversion.
+/// Pure-Java X3 audio codec: encoder, decoder, and `.wav`/`.x3` conversion.
 ///
 /// Framing ([X3FrameHeader], [Crc16]) and bitstream I/O ([BitstreamReader],
 /// [BitstreamWriter]) are kept separate from the codec itself

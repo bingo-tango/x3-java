@@ -33,7 +33,7 @@ class X3ArchiveStreamingDecoderTest {
             }
         }
         Path wav = tmp.resolve("in" + channels + ".wav");
-        Path x3a = tmp.resolve("in" + channels + ".x3a");
+        Path x3a = tmp.resolve("in" + channels + ".x3");
         WavPcm.write(wav, SAMPLE_RATE, channels, pcm);
         X3Files.wavToX3a(wav, x3a);
         return x3a;
@@ -148,7 +148,7 @@ class X3ArchiveStreamingDecoderTest {
 
     @Test
     void rejectsNonArchiveAsFormatError() throws Exception {
-        Path junk = tmp.resolve("junk.x3a");
+        Path junk = tmp.resolve("junk.x3");
         Files.write(junk, "this is not an X3 archive, not even close".getBytes());
 
         assertFalse(X3Streams.isArchive(junk));

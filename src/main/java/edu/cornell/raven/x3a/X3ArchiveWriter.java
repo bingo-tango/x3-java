@@ -5,7 +5,7 @@ import edu.cornell.raven.x3a.internal.BitstreamWriter;
 import java.io.IOException;
 import java.io.OutputStream;
 
-/// Writes an `.x3a` archive incrementally from interleaved 16-bit PCM chunks.
+/// Writes an `.x3` archive incrementally from interleaved 16-bit PCM chunks.
 ///
 /// The archive id and XML config frame are written by the constructor. [#write] accepts
 /// chunks of any size and writes a data frame each time a full frame of

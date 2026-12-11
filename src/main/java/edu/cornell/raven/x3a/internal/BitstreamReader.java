@@ -19,7 +19,7 @@ public final class BitstreamReader {
     private static final int BIT_LEN = 32;
     private static final int BYTES_PER_WORD = 4;
 
-    /// Heap payload (preferred for `.x3a`); null when using [#seg].
+    /// Heap payload (preferred for `.x3`); null when using [#seg].
     private final byte[] heap;
     private final int heapBase;
     private final MemorySegment seg;
